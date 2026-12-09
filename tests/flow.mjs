@@ -257,16 +257,18 @@ await page.evaluate(() => {
 });
 await go('#/g/zd');
 ok('珍煮丹有 5 個分頁、咖啡色', await page.locator('.tab').count() === 5 && (await page.locator('.store-head.store-brown').count()) === 1);
-await page.click('.tab >> text=島嶼果茶'); await page.click('.item >> text="西瓜烏龍"');
-ok('西瓜烏龍只做冷飲、只有大杯', (await ices()) === '正常冰,少冰,微冰,去冰' && (await page.locator('.chips[data-group=size] .chip.on').innerText()).includes('大'));
+await page.click('.tab >> text=手作果漾茶'); await page.click('.item >> text="柳橙翡翠"');
+ok('柳橙翡翠只做冷飲', (await ices()) === '正常冰,少冰,微冰,去冰,完全去冰');
 await page.click('.item >> text="蜂蜜菊花茶"');
-ok('蜂蜜菊花茶甜度固定自動選好、可以選熱', (await sugars()) === '甜度固定' && (await ices()).includes('熱'));
+ok('蜂蜜菊花茶固定甜度自動選好、可以選熱飲', (await sugars()) === '固定甜度' && (await ices()).includes('熱飲'));
+await page.click('.tab >> text=匠心職人黑糖'); await page.click('.item >> text=/暖暖燒仙草（芋頭控/');
+ok('燒仙草只有熱飲、只有中杯', (await ices()) === '熱飲' && (await page.locator('.chips[data-group=size] .chip.on').innerText()).includes('中'));
 await page.click('.tab >> text=匠心職人黑糖'); await page.click('.item >> text="黑糖珍珠鮮奶"');
 await page.click('.chips[data-group=size] >> text=/中/');
-await page.click('.chips[data-group=sugar] >> text=微糖'); await page.click('.chips[data-group=ice] >> text=少冰');
+await page.click('.chips[data-group=sugar] >> text=三分甜'); await page.click('.chips[data-group=ice] >> text=少冰');
 await page.click('.chips[data-group=toppings] >> text=/芋圓/');
 await page.click('#send'); await page.waitForTimeout(150);
-ok('珍煮丹 黑糖珍珠鮮奶中杯＋芋圓 75 元送出', (await T()).includes('75 元'));
+ok('珍煮丹 黑糖珍珠鮮奶中杯＋芋圓 70 元送出', (await T()).includes('70 元'));
 await go('#/g/zd/sum');
 ok('珍煮丹彙整頁有電話', (await page.getAttribute('#call', 'href')) === 'tel:033760019');
 

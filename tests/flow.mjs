@@ -251,6 +251,25 @@ ok('迷客夏彙整頁有電話、線上訂購、外送提醒', (await page.getA
 await go('#/g/ms/sum');
 ok('滿上沒有線上訂購和提醒', (await page.locator('#orderUrl').count()) === 0 && (await page.locator('#shopNote').count()) === 0);
 
+// ===== 珍煮丹（12/9）：只做冷飲、甜度固定、咖啡色、電話 =====
+await page.evaluate(() => {
+  window.__drinksTesting.putGroup({ id: 'zd', storeId: 'truedan', storeName: '珍煮丹 桃園八德店', leader: '葉澄銘', account: '1', deadline: Date.now() + 3600e3 });
+});
+await go('#/g/zd');
+ok('珍煮丹有 5 個分頁、咖啡色', await page.locator('.tab').count() === 5 && (await page.locator('.store-head.store-brown').count()) === 1);
+await page.click('.tab >> text=島嶼果茶'); await page.click('.item >> text="西瓜烏龍"');
+ok('西瓜烏龍只做冷飲、只有大杯', (await ices()) === '正常冰,少冰,微冰,去冰' && (await page.locator('.chips[data-group=size] .chip.on').innerText()).includes('大'));
+await page.click('.item >> text="蜂蜜菊花茶"');
+ok('蜂蜜菊花茶甜度固定自動選好、可以選熱', (await sugars()) === '甜度固定' && (await ices()).includes('熱'));
+await page.click('.tab >> text=匠心職人黑糖'); await page.click('.item >> text="黑糖珍珠鮮奶"');
+await page.click('.chips[data-group=size] >> text=/中/');
+await page.click('.chips[data-group=sugar] >> text=微糖'); await page.click('.chips[data-group=ice] >> text=少冰');
+await page.click('.chips[data-group=toppings] >> text=/芋圓/');
+await page.click('#send'); await page.waitForTimeout(150);
+ok('珍煮丹 黑糖珍珠鮮奶中杯＋芋圓 75 元送出', (await T()).includes('75 元'));
+await go('#/g/zd/sum');
+ok('珍煮丹彙整頁有電話', (await page.getAttribute('#call', 'href')) === 'tel:033760019');
+
 console.log(`\n通過 ${pass}，失敗 ${fail}`);
 if (errs.length) console.log('畫面錯誤：', errs);
 await browser.close();

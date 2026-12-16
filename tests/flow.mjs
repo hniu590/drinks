@@ -272,6 +272,28 @@ ok('珍煮丹 黑糖珍珠鮮奶中杯＋芋圓 70 元送出', (await T()).inclu
 await go('#/g/zd/sum');
 ok('珍煮丹彙整頁有電話', (await page.getAttribute('#call', 'href')) === 'tel:033760019');
 
+// ===== 一沐日（12/16）：一種大小、熱記號、固定冰量糖量、橄欖綠、電話 =====
+await page.evaluate(() => {
+  window.__drinksTesting.putGroup({ id: 'ym', storeId: 'niceholiday', storeName: '一沐日 八德介壽店', leader: '葉澄銘', account: '1', deadline: Date.now() + 3600e3 });
+});
+await go('#/g/ym');
+ok('一沐日有 7 個分頁、橄欖綠', await page.locator('.tab').count() === 7 && (await page.locator('.store-head.store-olive').count()) === 1);
+await page.click('.tab >> text=原味茶'); await page.click('.item >> text="島韻紅茶"');
+ok('島韻紅茶可以選熱、大小自動選好', (await ices()).endsWith('熱') && (await page.locator('.chips[data-group=size] .chip.on').count()) === 1);
+await page.click('.tab >> text=奶蓋茶'); await page.click('.item >> text="奶蓋烏龍茶"');
+ok('奶蓋茶只做冷飲', (await ices()) === '正常冰,少冰,微冰,去冰（小碎冰）,完全去冰');
+await page.click('.tab >> text=香醇奶茶'); await page.click('.item >> text="粉粿黑糖奶茶"');
+ok('粉粿黑糖奶茶固定冰量糖量自動選好', (await sugars()) === '固定甜度' && (await ices()) === '固定冰量');
+await page.click('.tab >> text=冬瓜茶'); await page.click('.item >> text="冬瓜仙草蜜"');
+ok('冬瓜仙草蜜固定微冰', (await ices()) === '微冰');
+await page.click('.tab >> text=牧場鮮乳'); await page.click('.item >> text="糯香鮮奶茶"');
+await page.click('.chips[data-group=sugar] >> text=三分甜'); await page.click('.chips[data-group=ice] >> text="熱"');
+await page.click('.chips[data-group=toppings] >> text=/草仔粿/');
+await page.click('#send'); await page.waitForTimeout(150);
+ok('一沐日 糯香鮮奶茶熱＋草仔粿 90 元送出', (await T()).includes('90 元'));
+await go('#/g/ym/sum');
+ok('一沐日彙整頁有電話', (await page.getAttribute('#call', 'href')) === 'tel:033610618');
+
 console.log(`\n通過 ${pass}，失敗 ${fail}`);
 if (errs.length) console.log('畫面錯誤：', errs);
 await browser.close();

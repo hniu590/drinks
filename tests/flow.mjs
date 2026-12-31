@@ -138,7 +138,9 @@ ok('結束點單 → 已截止', (await T()).includes('已截止') && (await T()
 await as('柯淑華'); await go('#/g/' + gid);
 ok('截止後不能點、沒有刪掉、有看彙整大按鈕', (await T()).includes('已經截止') && await page.locator('.del').count() === 0 && await page.locator('.sumbtn').count() === 1);
 await as('陳淑貞'); await go('#/pay'); ok('團主打勾後，陳淑貞沒有要付的錢', (await T()).includes('沒有要付的錢'));
-await as('王懷憲'); await go('#/g/' + gid + '/sum'); await page.click('#toggle'); await page.waitForTimeout(100);
+await as('王懷憲'); await go('#/g/' + gid + '/sum');
+ok('提早結束後要再開：先填好原本的時間（明天 15:00）', await page.inputValue('#until') === '15:00' && (await page.locator('#reopen .chip.on').innerText()).includes('明天'));
+await page.click('#reopenGo'); await page.waitForTimeout(100);
 await order('陳淑貞', '檸檬綠', '轉帳');
 ok('陳淑貞再點一杯後只要付新的那杯 60 元', (await page.locator('#done').innerText()).includes('60 元'));
 await as('王懷憲'); await go('#/g/' + gid + '/sum');
@@ -160,10 +162,14 @@ ok('我要付錢留 7 天', (await seen('#/pay')) === '留A留B留C');
 
 // ===== 截止後再開（12/31）=====
 await as('葉澄銘'); await go('#/g/keepA/sum');
-ok('時間到截止：有再開 10 分鐘／30 分鐘／1 小時，沒有「結束點單」', await page.locator('#reopen .chip').count() === 3 && await page.locator('#toggle').count() === 0);
+ok('時間到截止：可以選今天／明天和幾點，沒有「結束點單」', await page.locator('#reopen .chip').count() === 2 && await page.locator('#until').count() === 1 && await page.locator('#toggle').count() === 0);
+await page.click('#reopen .chip >> nth=0'); await page.fill('#until', '00:00'); await page.click('#reopenGo'); await page.waitForTimeout(80);
+ok('選已經過的時間會擋、選的時間還在', (await page.locator('#reopenErr').innerText()).includes('已經過了') && await page.inputValue('#until') === '00:00');
+await page.click('#reopen .chip >> nth=1'); await page.fill('#until', '16:20');
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/before.png' });
-await page.click('#reopen .chip >> text=再開 30 分鐘'); await page.waitForTimeout(150);
+await page.click('#reopenGo'); await page.waitForTimeout(150);
 t = await T();
+ok('開到明天 16:20', (await page.locator('.store-head').innerText()).includes('明天 16:20 截止'));
 ok('按了變點單中、LINE 那段話寫「再開放點單」、原本那杯還在', t.includes('點單中') && t.includes('再開放點單囉') && t.includes('共 1 杯') && await page.locator('#reopen').count() === 0);
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/after.png' });
 await as('柯淑華'); await go('#/g/keepA');

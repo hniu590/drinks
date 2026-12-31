@@ -4,7 +4,7 @@
 import * as store from './store.js';
 import { TEACHERS, STORES } from './data.js';
 import { desc, sizeName, groupLedger, billsFor } from './ledger.js';
-import { KEEP, isOpen, shows, whenText, whenLine, mdw, byDeadline, defaultDeadline, makeDeadline, REOPEN, reopenUntil } from './deadline.js';
+import { KEEP, isOpen, shows, whenText, whenLine, mdw, byDeadline, defaultDeadline, makeDeadline, reopenDefault } from './deadline.js';
 import { HOWTO } from './howto.js';
 
 const $app = document.getElementById('app');
@@ -474,12 +474,13 @@ function shopInfo(st) {
 }
 function renderSummary(gid, isNew) {
   $app.innerHTML = '<p class="muted">載入中…</p>';
-  let g = null; let orders = []; let again = false; let failed = false; // again：剛按了「再開」，LINE 那段話換成「再開放點單」
+  let g = null; let orders = []; let again = false; let problem = ''; // again：剛按了「重新開放」，LINE 那段話換成「再開放點單」
+  let pick = null; // 團主選的「開到什麼時候」：{ day, time }
 
   const draw = () => {
     if (!g) return;
     const t = new Date();
-    const expired = g.deadline && g.deadline <= t;
+    if (!isOpen(g, t) && !pick) { const d = reopenDefault(g, t); pick = { day: String(d.day), time: d.time }; }
     const dl = g.deadline;
     const link = `${pageUrl()}#/g/${gid}`;
     const lineText = `${g.storeName} ${again ? '再開放點單囉！' : '開團囉！'}${dl ? whenLine(dl, t) + ' 截止' : ''}\n要喝的點這裡 👉 ${link}`;
@@ -493,10 +494,11 @@ function renderSummary(gid, isNew) {
       <p id="err" class="err" hidden></p>
       ${isNew ? '<p class="notice">開團成功！先把下面這段話貼到 LINE 群。</p>' : ''}
       ${again && isOpen(g, t) ? `<p id="againMsg" class="notice">已經再開了，${whenText(g.deadline, t)} 截止。把下面這段話貼到 LINE 群告訴大家。</p>` : ''}
-      ${expired ? `<div id="reopen" class="box" style="margin-bottom:14px"><b>已經截止了，還有人要點嗎？</b>
-        <p class="muted small">按了就從現在開始再開放，時間到會自動截止。</p>
-        ${failed ? '<p id="reopenErr" class="err">沒有再開成功，請檢查網路後再按一次。</p>' : ''}
-        <div class="chips">${REOPEN.map((n) => `<button type="button" class="chip" data-min="${n}">再開 ${n === 60 ? '1 小時' : n + ' 分鐘'}</button>`).join('')}</div></div>` : ''}
+      ${isOpen(g, t) ? '' : `<div id="reopen" class="box" style="margin-bottom:14px"><b>已經截止了，要再開到什麼時候？</b>
+        ${chips('day', [{ label: '今天 ' + mdw(t), value: '0' }, { label: '明天 ' + mdw(new Date(t.getTime() + 86400000)), value: '1' }], pick.day)}
+        <input id="until" type="time" aria-label="開到幾點" value="${pick.time}">
+        ${problem ? `<p id="reopenErr" class="err">${problem}</p>` : ''}
+        <button id="reopenGo" class="btn primary">重新開放點單</button></div>`}
       <div class="box"><pre>${esc(lineText)}</pre><button id="copyLine" class="btn soft">複製這段話貼到 LINE</button></div>
       <h2>跟店家這樣說（共 ${L.cups} 杯，${L.total} 元）</h2>
       ${shopInfo(shop(g.storeId))}
@@ -510,19 +512,27 @@ function renderSummary(gid, isNew) {
           <span>${p.total} 元${!p.paid && p.due < p.total ? `（還差 ${p.due}）` : ''} · ${p.pays.join('/')} <span class="st ${stClass(p.status)}">${p.status}</span></span></label>
         <ul class="cups">${p.cups.map((c) => `<li${c.paid && !p.paid ? ' class="done"' : ''}><span>${esc(c.text)}</span><span>${c.price}</span></li>`).join('')}</ul>
       </div>`).join('') || '<p class="muted">還沒有人點。</p>'}</div>
-      ${expired ? '' : `<button id="toggle" class="btn">${g.closed ? '重新開放點單' : '結束點單'}</button>`}`;
+      ${isOpen(g, t) ? '<button id="toggle" class="btn">結束點單</button>' : ''}`;
 
     document.getElementById('copyLine').addEventListener('click', (e) => copy(lineText, e.target));
     document.getElementById('copyShop')?.addEventListener('click', (e) => copy(shopText, e.target));
     $app.querySelectorAll('input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
       tryIt(store.markPaid(gid, cb.dataset.ids.split(','), cb.checked));
     }));
-    document.getElementById('toggle')?.addEventListener('click', () => tryIt(store.setClosed(gid, !g.closed)));
-    $app.querySelectorAll('#reopen .chip').forEach((b) => b.addEventListener('click', async () => {
-      $app.querySelectorAll('#reopen .chip').forEach((x) => { x.disabled = true; });
-      try { await store.reopen(gid, reopenUntil(Number(b.dataset.min), new Date())); again = true; failed = false; } catch (e) { console.error(e); failed = true; }
-      draw();
+    document.getElementById('toggle')?.addEventListener('click', () => tryIt(store.setClosed(gid, true)));
+    const clearProblem = () => { problem = ''; document.getElementById('reopenErr')?.remove(); };
+    $app.querySelectorAll('#reopen .chip').forEach((b) => b.addEventListener('click', () => {
+      pick.day = b.dataset.value; clearProblem();
+      $app.querySelectorAll('#reopen .chip').forEach((c) => c.classList.toggle('on', c === b));
     }));
+    document.getElementById('until')?.addEventListener('input', (e) => { pick.time = e.target.value; clearProblem(); });
+    document.getElementById('reopenGo')?.addEventListener('click', async (e) => {
+      const until = makeDeadline(pick.day, pick.time, new Date());
+      if (!until) { problem = pick.time ? '這個時間已經過了，請選晚一點' : '先選開到幾點'; draw(); return; }
+      e.target.disabled = true;
+      try { await store.reopen(gid, until); again = true; problem = ''; pick = null; } catch (err) { console.error(err); problem = '沒有再開成功，請檢查網路後再按一次。'; }
+      draw();
+    });
     // 開著這一頁時剛好到截止時間：自動換成「再開」的按鈕
     clearTimeout(timer);
     const left = g.deadline ? g.deadline - Date.now() : 0;

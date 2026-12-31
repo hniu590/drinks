@@ -158,6 +158,27 @@ ok('首頁只留 12 小時內截止的', (await seen('#/')) === '留A');
 ok('我開的團留 3 天（最近截止的在前）', (await seen('#/mine')) === '留A留B');
 ok('我要付錢留 7 天', (await seen('#/pay')) === '留A留B留C');
 
+// ===== 截止後再開（12/31）=====
+await as('葉澄銘'); await go('#/g/keepA/sum');
+ok('時間到截止：有再開 10 分鐘／30 分鐘／1 小時，沒有「結束點單」', await page.locator('#reopen .chip').count() === 3 && await page.locator('#toggle').count() === 0);
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/before.png' });
+await page.click('#reopen .chip >> text=再開 30 分鐘'); await page.waitForTimeout(150);
+t = await T();
+ok('按了變點單中、LINE 那段話寫「再開放點單」、原本那杯還在', t.includes('點單中') && t.includes('再開放點單囉') && t.includes('共 1 杯') && await page.locator('#reopen').count() === 0);
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/after.png' });
+await as('柯淑華'); await go('#/g/keepA');
+ok('再開後同事可以點', await page.locator('#send').count() === 1);
+await page.evaluate(() => window.__drinksTesting.patchGroup('keepA', { deadline: Date.now() + 1200 }));
+await page.waitForTimeout(1500);
+ok('停在點飲料頁時間到，自動變「已經截止了」、不能送出', (await T()).includes('已經截止') && await page.locator('#send').count() === 0);
+await page.evaluate(() => window.__drinksTesting.patchGroup('keepA', { deadline: Date.now() + 1200 })); await page.waitForTimeout(100);
+ok('同事停在這頁，團主一再開就馬上能點', await page.locator('#send').count() === 1);
+await go('#/g/keepA/sum');
+ok('還沒截止時沒有再開、有「結束點單」', await page.locator('#reopen').count() === 0 && await page.locator('#toggle').count() === 1);
+await page.waitForTimeout(1500);
+ok('開著彙整頁時間到，自動出現再開按鈕', await page.locator('#reopen').count() === 1);
+await page.evaluate(() => window.__drinksTesting.patchGroup('keepA', { deadline: Date.now() - 6 * 3600e3 }));
+
 // ===== 只能冷飲的飲料（11/3：得正、迷客夏）=====
 await page.evaluate(() => {
   const T = window.__drinksTesting;

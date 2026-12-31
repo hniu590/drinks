@@ -20,8 +20,13 @@ service cloud.firestore {
         && request.resource.data.deadline is timestamp
         && request.resource.data.createdAt == request.time
         && request.resource.data.closed == false;
-      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed'])
-        && request.resource.data.closed is bool;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed', 'deadline'])
+        && request.resource.data.closed is bool
+        // 截止後再開：新的截止時間要在現在之後、兩天以內
+        && (request.resource.data.deadline == resource.data.deadline
+          || (request.resource.data.deadline is timestamp
+            && request.resource.data.deadline > request.time
+            && request.resource.data.deadline <= request.time + duration.value(2, 'd')));
 
       match /orders/{oid} {
         allow read: if true;

@@ -66,6 +66,12 @@ export async function setClosed(gid, closed) {
   db.groups.get(gid).closed = closed; notify();
 }
 
+export async function reopen(gid, deadline) {
+  const now = Date.now();
+  if (!db.groups.has(gid) || !(deadline instanceof Date) || !(deadline > now) || deadline > now + 48 * 3600e3) denied('再開的截止時間');
+  Object.assign(db.groups.get(gid), { closed: false, deadline: deadline.getTime() }); notify();
+}
+
 /** 只給測試用：清空、直接改資料（例如把截止時間調早）、看裡面有什麼 */
 export const testing = {
   reset() { db.groups.clear(); db.cups.clear(); db.people.clear(); notify(); },

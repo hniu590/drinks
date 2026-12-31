@@ -79,5 +79,7 @@ async function updateCups(gid, ids, data) {
 export const tell = (gid, ids, kind) => updateCups(gid, ids, { told: kind });
 /** 團主打勾（true）或取消（false） */
 export const markPaid = (gid, ids, paid) => updateCups(gid, ids, { paid });
+/** 截止後再開：換成新的截止時間，順便解除「結束點單」 */
+export const reopen = (gid, deadline) => updateDoc(doc(db, 'groups', gid), { closed: false, deadline: Timestamp.fromDate(deadline) });
 /** 結束點單（true）或重新開放（false） */
 export const setClosed = (gid, closed) => updateDoc(doc(db, 'groups', gid), { closed });

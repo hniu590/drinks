@@ -73,3 +73,16 @@ test('看一團：有變就通知；找不到給 null', async () => {
   S.watchGroup('不存在', (g) => { none = g; }, () => {}); await tick();
   assert.equal(none, null);
 });
+
+test('截止後再開：換新的截止時間、解除結束點單、點過的還在；時間不合理會被門鎖擋', async () => {
+  const gid = await open();
+  await S.addCup(gid, cup);
+  S.testing.patchGroup(gid, { deadline: Date.now() - 60e3, closed: true });
+  await assert.rejects(S.reopen(gid, later(-1)), { code: 'permission-denied' });
+  await assert.rejects(S.reopen(gid, later(72)), { code: 'permission-denied' });
+  await S.reopen(gid, later(0.5));
+  const [g] = S.testing.dump().groups;
+  assert.equal(g.closed, false); assert.ok(g.deadline > Date.now());
+  await S.addCup(gid, cup);
+  assert.equal(cupsOf(gid).length, 2);
+});

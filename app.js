@@ -4,7 +4,7 @@
 import * as store from './store.js';
 import { TEACHERS, STORES } from './data.js';
 import { desc, sizeName, groupLedger, billsFor } from './ledger.js';
-import { KEEP, isOpen, shows, whenText, whenLine, mdw, byDeadline, defaultDeadline, makeDeadline } from './deadline.js';
+import { KEEP, isOpen, shows, whenText, whenLine, mdw, byDeadline, defaultDeadline, makeDeadline, REOPEN, reopenUntil } from './deadline.js';
 import { HOWTO } from './howto.js';
 
 const $app = document.getElementById('app');
@@ -468,14 +468,15 @@ function shopInfo(st) {
 }
 function renderSummary(gid, isNew) {
   $app.innerHTML = '<p class="muted">載入中…</p>';
-  let g = null; let orders = [];
+  let g = null; let orders = []; let again = false; // again：剛按了「再開」，LINE 那段話換成「再開放點單」
 
   const draw = () => {
     if (!g) return;
     const t = new Date();
+    const expired = g.deadline && g.deadline <= t;
     const dl = g.deadline;
     const link = `${pageUrl()}#/g/${gid}`;
-    const lineText = `${g.storeName} 開團囉！${dl ? whenLine(dl, t) + ' 截止' : ''}\n要喝的點這裡 👉 ${link}`;
+    const lineText = `${g.storeName} ${again ? '再開放點單囉！' : '開團囉！'}${dl ? whenLine(dl, t) + ' 截止' : ''}\n要喝的點這裡 👉 ${link}`;
     const L = groupLedger(orders);
     const shopText = L.shop.map((x) => `${x.text} ×${x.n}`).join('\n');
 
@@ -485,6 +486,10 @@ function renderSummary(gid, isNew) {
       <span class="muted">${esc(g.leader)}開團${dl ? ' · ' + whenText(dl, t) + ' 截止' : ''} · ${isOpen(g, t) ? '點單中' : '已截止'}</span></span></div>
       <p id="err" class="err" hidden></p>
       ${isNew ? '<p class="notice">開團成功！先把下面這段話貼到 LINE 群。</p>' : ''}
+      ${again && isOpen(g, t) ? `<p id="againMsg" class="notice">已經再開了，${whenText(g.deadline, t)} 截止。把下面這段話貼到 LINE 群告訴大家。</p>` : ''}
+      ${expired ? `<div id="reopen" class="box" style="margin-bottom:14px"><b>已經截止了，還有人要點嗎？</b>
+        <p class="muted small">按了就從現在開始再開放，時間到會自動截止。</p>
+        <div class="chips">${REOPEN.map((n) => `<button type="button" class="chip" data-min="${n}">再開 ${n === 60 ? '1 小時' : n + ' 分鐘'}</button>`).join('')}</div></div>` : ''}
       <div class="box"><pre>${esc(lineText)}</pre><button id="copyLine" class="btn soft">複製這段話貼到 LINE</button></div>
       <h2>跟店家這樣說（共 ${L.cups} 杯，${L.total} 元）</h2>
       ${shopInfo(shop(g.storeId))}
@@ -498,15 +503,24 @@ function renderSummary(gid, isNew) {
           <span>${p.total} 元${!p.paid && p.due < p.total ? `（還差 ${p.due}）` : ''} · ${p.pays.join('/')} <span class="st ${stClass(p.status)}">${p.status}</span></span></label>
         <ul class="cups">${p.cups.map((c) => `<li${c.paid && !p.paid ? ' class="done"' : ''}><span>${esc(c.text)}</span><span>${c.price}</span></li>`).join('')}</ul>
       </div>`).join('') || '<p class="muted">還沒有人點。</p>'}</div>
-      <button id="toggle" class="btn">${g.closed ? '重新開放點單' : '結束點單'}</button>`;
+      ${expired ? '' : `<button id="toggle" class="btn">${g.closed ? '重新開放點單' : '結束點單'}</button>`}`;
 
     document.getElementById('copyLine').addEventListener('click', (e) => copy(lineText, e.target));
     document.getElementById('copyShop')?.addEventListener('click', (e) => copy(shopText, e.target));
     $app.querySelectorAll('input[type=checkbox]').forEach((cb) => cb.addEventListener('change', () => {
       tryIt(store.markPaid(gid, cb.dataset.ids.split(','), cb.checked));
     }));
-    document.getElementById('toggle').addEventListener('click', () => tryIt(store.setClosed(gid, !g.closed)));
+    document.getElementById('toggle')?.addEventListener('click', () => tryIt(store.setClosed(gid, !g.closed)));
+    $app.querySelectorAll('#reopen .chip').forEach((b) => b.addEventListener('click', async () => {
+      $app.querySelectorAll('#reopen .chip').forEach((x) => { x.disabled = true; });
+      try { await store.reopen(gid, reopenUntil(Number(b.dataset.min), new Date())); again = true; draw(); } catch (e) { draw(); showError(e); }
+    }));
+    // 開著這一頁時剛好到截止時間：自動換成「再開」的按鈕
+    clearTimeout(timer);
+    const left = g.deadline ? g.deadline - Date.now() : 0;
+    if (left > 0 && left < 86400000) timer = setTimeout(draw, left + 50);
   };
+  let timer; keep(() => clearTimeout(timer));
 
   keep(store.watchGroup(gid, (x) => {
     if (!x) { $app.innerHTML = '<a class="back" href="#/">‹ 回首頁</a><p>找不到這一團。</p>'; return; }

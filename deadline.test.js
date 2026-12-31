@@ -1,7 +1,7 @@
 // 截止時間考卷：node --test deadline.test.js。「現在幾點」都從外面給，不看電腦時鐘。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { KEEP, isOpen, shows, whenText, whenLine, mdw, byDeadline, defaultDeadline, makeDeadline } from './deadline.js';
+import { KEEP, isOpen, shows, whenText, whenLine, mdw, byDeadline, defaultDeadline, makeDeadline, reopenUntil } from './deadline.js';
 
 const at = (s) => new Date(s); // 台灣時間寫法：'2026-11-02T14:00'
 const NOW = at('2026-11-02T14:00'); // 星期一下午兩點
@@ -67,4 +67,11 @@ test('開團的截止時間：今天或明天加上時分；已經過了就是 n
   assert.equal(makeDeadline(0, '13:00', NOW), null);
   assert.equal(makeDeadline(0, '14:00', NOW), null, '剛好現在也算過了');
   assert.equal(makeDeadline(0, '', NOW), null);
+});
+
+test('截止後再開：從現在起算，再開的團又可以點', () => {
+  const d = reopenUntil(30, NOW);
+  assert.equal(d.getTime(), at('2026-11-02T14:30').getTime());
+  assert.equal(isOpen({ deadline: d, closed: false }, NOW), true);
+  assert.equal(whenText(reopenUntil(30, at('2026-11-02T23:50')), at('2026-11-02T23:50')), '明天 00:20');
 });

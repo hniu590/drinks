@@ -169,6 +169,10 @@ if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '/after.p
 await as('柯淑華'); await go('#/g/keepA');
 ok('再開後同事可以點', await page.locator('#send').count() === 1);
 await page.evaluate(() => window.__drinksTesting.patchGroup('keepA', { deadline: Date.now() + 1200 }));
+await page.waitForTimeout(1500);
+ok('停在點飲料頁時間到，自動變「已經截止了」、不能送出', (await T()).includes('已經截止') && await page.locator('#send').count() === 0);
+await page.evaluate(() => window.__drinksTesting.patchGroup('keepA', { deadline: Date.now() + 1200 })); await page.waitForTimeout(100);
+ok('同事停在這頁，團主一再開就馬上能點', await page.locator('#send').count() === 1);
 await go('#/g/keepA/sum');
 ok('還沒截止時沒有再開、有「結束點單」', await page.locator('#reopen').count() === 0 && await page.locator('#toggle').count() === 1);
 await page.waitForTimeout(1500);

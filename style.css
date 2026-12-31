@@ -175,3 +175,4 @@ span.st-told:not(.st) { background: none; font-weight: 700; }
 
 /* 團主彙整頁：店家電話，手機點了直接撥（11/17） */
 .call { margin: 0 0 8px; }
+#reopen .chips { margin: 10px 0; }

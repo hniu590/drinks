@@ -49,11 +49,11 @@ export function defaultDeadline(now) {
   return { day: 1, time: '15:00' };
 }
 
-/** 截止後再開可以選多久（分鐘） */
-export const REOPEN = [10, 30, 60];
-
-/** 截止後再開：從現在起再開放幾分鐘，回傳新的截止時間 */
-export const reopenUntil = (minutes, now) => new Date(now.getTime() + minutes * 60 * 1000);
+/** 再開時先幫團主填好的時間：原本的截止時間還沒到就用原本的，過了就跟開團一樣 */
+export function reopenDefault(g, now) {
+  const n = g.deadline ? dayDiff(g.deadline, now) : -1;
+  return g.deadline > now && n <= 1 ? { day: n, time: hhmm(g.deadline) } : defaultDeadline(now);
+}
 
 /** 開團選的「今天／明天」＋「時:分」變成截止時間；沒填或已經過了回傳 null */
 export function makeDeadline(day, time, now) {
